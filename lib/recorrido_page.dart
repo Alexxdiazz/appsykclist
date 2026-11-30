@@ -1,5 +1,12 @@
+// lib/recorrido_page.dart
+// Pantalla de recorrido en vivo (RF02, RF03, RF04, RF05, RF06):
+//   1. "Comenzar"  → crea el recorrido en la base de datos (vía API) y empieza a leer el GPS
+//   2. Mientras anda → dibuja la ruta en el mapa y cuenta tiempo, distancia y velocidad
+//   3. "Finalizar" → guarda los puntos de GPS y cierra el recorrido (vía API)
 import 'dart:async';
+
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -13,11 +20,27 @@ import 'api_service.dart';
 import 'ciclista_page.dart' show AppColors;
 import 'detector_caidas.dart';
 import 'models.dart';
+import 'notificaciones.dart';
 
 /// Aviso para el usuario (GPS apagado, permiso denegado...).
 class _Aviso implements Exception {
   final String mensaje;
   const _Aviso(this.mensaje);
+}
+
+/// Estado local de una alerta: se muestra y se resuelve SIN depender de la red.
+/// Se sincroniza con el servidor cuando hay conexión (ver _sincronizarAlerta).
+class _AlertaLocal {
+  _AlertaLocal({this.lat, this.lng});
+
+  final double? lat;
+  final double? lng;
+  String? id; // id en la base, cuando ya se creó allá
+  String estado = 'pendiente';
+  String? estadoEnServidor; // último estado que el servidor confirmó
+  bool sincronizando = false;
+
+  bool get pendienteDeEnvio => estadoEnServidor != estado;
 }
 
 enum _EstadoSensor { buscando, activo, sinSensor }
@@ -29,7 +52,7 @@ class RecorridoPage extends StatefulWidget {
   State<RecorridoPage> createState() => _RecorridoPageState();
 }
 
-class _RecorridoPageState extends State<RecorridoPage> {
+class _RecorridoPageState extends State<RecorridoPage> with WidgetsBindingObserver {
   static const LatLng _centroPorDefecto = LatLng(-34.9011, -56.1645);
 
   final MapController _mapController = MapController();
@@ -49,6 +72,14 @@ class _RecorridoPageState extends State<RecorridoPage> {
   bool _ocupado = false;
   bool _puntosEnviados = false;
   bool _alertaActiva = false;
+  final List<_AlertaLocal> _alertas = [];
+  Timer? _timerSync;
+
+  // Diagnóstico del segundo plano: ¿el sensor siguió leyendo con la pantalla apagada?
+  bool _enSegundoPlano = false;
+  int _lecturasSegundoPlano = 0;
+  DateTime? _inicioSegundoPlano;
+  String? _diagnosticoSegundoPlano;
   _EstadoSensor _estadoSensor = _EstadoSensor.buscando;
 
   String? _recorridoId;
@@ -61,11 +92,34 @@ class _RecorridoPageState extends State<RecorridoPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ubicarme();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (!_enCurso) return;
+    if (estado == AppLifecycleState.resumed) {
+      if (_enSegundoPlano) {
+        final segundos = DateTime.now().difference(_inicioSegundoPlano ?? DateTime.now()).inSeconds;
+        setState(() {
+          _enSegundoPlano = false;
+          _diagnosticoSegundoPlano = _lecturasSegundoPlano > 0
+              ? 'Segundo plano ($segundos s): el sensor siguió leyendo ($_lecturasSegundoPlano lecturas)'
+              : 'Segundo plano ($segundos s): el sensor NO envió lecturas';
+        });
+      }
+    } else if ((estado == AppLifecycleState.paused || estado == AppLifecycleState.hidden) && !_enSegundoPlano) {
+      _enSegundoPlano = true;
+      _inicioSegundoPlano = DateTime.now();
+      _lecturasSegundoPlano = 0;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timerSync?.cancel();
     _suscripcion?.cancel();
     _acelerometro?.cancel();
     _vigiaSensor?.cancel();
@@ -143,6 +197,17 @@ class _RecorridoPageState extends State<RecorridoPage> {
 
     try {
       await _verificarPermiso();
+
+      // Android 13+: sin este permiso no se ve el aviso fijo de "grabando" ni las alertas de caída.
+      final puedeNotificar = await NotificacionesService.instance.pedirPermiso();
+      if (puedeNotificar == false && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Activá las notificaciones de Syklist en Ajustes para ver el aviso de grabación y las alertas de caída.'),
+          ),
+        );
+      }
+
       final id = await ApiService.instance.iniciarRecorrido(_tituloSegunHora());
       if (!mounted) return;
 
@@ -170,6 +235,8 @@ class _RecorridoPageState extends State<RecorridoPage> {
       });
 
       _iniciarSensor();
+      _timerSync?.cancel();
+      _timerSync = Timer.periodic(const Duration(seconds: 10), (_) => _reintentarAlertas());
       // En el navegador, mantiene la pantalla encendida para que el GPS no se pause.
       if (kIsWeb) WakelockPlus.enable().catchError((_) {});
 
@@ -204,6 +271,7 @@ class _RecorridoPageState extends State<RecorridoPage> {
     _acelerometro?.cancel();
     _acelerometro = null;
     _vigiaSensor?.cancel();
+    _timerSync?.cancel();
     if (kIsWeb) WakelockPlus.disable().catchError((_) {});
 
     final inicio = _inicio;
@@ -228,6 +296,8 @@ class _RecorridoPageState extends State<RecorridoPage> {
         distanciaM: _distanciaM,
         duracionS: _segundos,
       );
+      // Último intento de guardar las alertas que hayan quedado sin enviar.
+      await Future.wait(_alertas.where((a) => a.pendienteDeEnvio).map(_sincronizarAlerta));
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -275,6 +345,7 @@ class _RecorridoPageState extends State<RecorridoPage> {
     if (_estadoSensor != _EstadoSensor.activo && mounted) {
       setState(() => _estadoSensor = _EstadoSensor.activo);
     }
+    if (_enSegundoPlano) _lecturasSegundoPlano++;
     if (_alertaActiva) return;
 
     // Aceleración total en g (1,0 = teléfono quieto, solo la gravedad).
@@ -283,67 +354,98 @@ class _RecorridoPageState extends State<RecorridoPage> {
   }
 
   /// Se llama cuando el sensor detecta una posible caída, o con el botón "Simular caída".
+  ///
+  /// El orden importa para que funcione con la pantalla bloqueada:
+  ///  1) PRIMERO el aviso en la barra (sonido y vibración): no necesita red ni pantalla.
+  ///  2) La cuenta regresiva corre acá, con un Timer; no depende de que la pantalla se dibuje
+  ///     (con la app en segundo plano Flutter no dibuja nada hasta que se vuelve a abrir).
+  ///  3) El guardado en la base va aparte y se reintenta si no hay conexión.
   Future<void> _dispararAlerta() async {
     if (_alertaActiva || !_enCurso || !mounted) return;
     _alertaActiva = true;
-    final posicion = _actual;
 
-    // 1) Se guarda ya como "pendiente", por si la persona no puede ni tocar la pantalla.
-    String? alertaId;
-    try {
-      alertaId = await ApiService.instance.registrarAlerta(
-        lat: posicion?.latitude,
-        lng: posicion?.longitude,
-        recorridoId: _recorridoId,
-      );
-    } on SesionExpirada {
-      _alertaActiva = false;
-      _irALogin();
-      return;
-    } catch (_) {
-      // Sin conexión: igual se muestra la alerta y se intenta guardar al resolverla.
-    }
-    if (!mounted) {
-      _alertaActiva = false;
-      return;
-    }
+    final alerta = _AlertaLocal(lat: _actual?.latitude, lng: _actual?.longitude);
+    _alertas.add(alerta);
+    final limite = DateTime.now().add(const Duration(seconds: segundosEsperaAlerta));
 
-    // 2) Pantalla de confirmación con cuenta regresiva.
-    final resultado = await Navigator.of(context).push<ResultadoAlerta>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => const AlertaCaidaPage()),
+    // 1) Aviso inmediato en la barra.
+    NotificacionesService.instance.mostrarAlertaCaida(segundos: segundosEsperaAlerta);
+
+    // 2) Se intenta guardar como "pendiente" ya mismo, sin esperar la respuesta.
+    _sincronizarAlerta(alerta);
+
+    // 3) Pantalla de confirmación + cuenta regresiva que no depende de la pantalla.
+    final respuesta = Completer<ResultadoAlerta>();
+    final ruta = MaterialPageRoute<ResultadoAlerta>(
+      fullscreenDialog: true,
+      builder: (_) => AlertaCaidaPage(limite: limite),
     );
-    final estado = switch (resultado) {
-      ResultadoAlerta.necesitaAyuda || ResultadoAlerta.sinRespuesta => 'confirmada',
-      _ => 'falsa_alarma',
-    };
-    var mensaje = estado == 'confirmada'
-        ? 'Alerta de caída registrada. Si necesitás ayuda, llamá a emergencias.'
-        : 'Marcada como falsa alarma. ¡Qué bueno que estás bien!';
+    final temporizador = Timer(const Duration(seconds: segundosEsperaAlerta), () {
+      if (!respuesta.isCompleted) respuesta.complete(ResultadoAlerta.sinRespuesta);
+    });
+    Navigator.of(context).push<ResultadoAlerta>(ruta).then((r) {
+      if (!respuesta.isCompleted) respuesta.complete(r ?? ResultadoAlerta.estoyBien);
+    });
 
-    // 3) Se guarda cómo terminó.
-    try {
-      if (alertaId != null) {
-        await ApiService.instance.actualizarAlerta(alertaId, estado);
-      } else {
-        await ApiService.instance.registrarAlerta(
-          lat: posicion?.latitude,
-          lng: posicion?.longitude,
-          recorridoId: _recorridoId,
-          estado: estado,
-        );
-      }
-    } on SesionExpirada {
-      _alertaActiva = false;
-      _irALogin();
-      return;
-    } catch (_) {
-      mensaje = 'No se pudo guardar la alerta. Revisá tu conexión.';
+    final resultado = await respuesta.future;
+    temporizador.cancel();
+    // Si se resolvió por tiempo y la pantalla todavía no se había dibujado, se la quita.
+    if (ruta.isActive && mounted) Navigator.of(context).removeRoute(ruta);
+
+    // 4) Ya se resolvió: se saca el aviso urgente. Si nadie respondió, queda constancia en la barra.
+    await NotificacionesService.instance.cancelarAlertaCaida();
+    if (resultado == ResultadoAlerta.sinRespuesta) {
+      NotificacionesService.instance.mostrarAlertaRegistrada();
     }
+
+    // 5) Se guarda cómo terminó (con reintentos si no hay red).
+    final confirmada = resultado != ResultadoAlerta.estoyBien;
+    alerta.estado = confirmada ? 'confirmada' : 'falsa_alarma';
+    _sincronizarAlerta(alerta);
 
     _detector.reiniciar();
     _alertaActiva = false;
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            confirmada
+                ? 'Alerta de caída registrada. Si necesitás ayuda, llamá a emergencias.'
+                : 'Marcada como falsa alarma. ¡Qué bueno que estás bien!',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Envía la alerta al servidor: la crea si todavía no existe, o actualiza su estado.
+  /// Nunca lanza errores: si no hay red o la sesión venció, queda en la cola y se reintenta.
+  Future<void> _sincronizarAlerta(_AlertaLocal alerta) async {
+    if (alerta.sincronizando) return;
+    alerta.sincronizando = true;
+    try {
+      final estadoAEnviar = alerta.estado;
+      if (alerta.id == null) {
+        alerta.id = await ApiService.instance.registrarAlerta(
+          lat: alerta.lat,
+          lng: alerta.lng,
+          recorridoId: _recorridoId,
+          estado: estadoAEnviar,
+        );
+      } else {
+        await ApiService.instance.actualizarAlerta(alerta.id!, estadoAEnviar);
+      }
+      if (alerta.id != null) alerta.estadoEnServidor = estadoAEnviar;
+    } catch (_) {
+      // Se reintenta en _reintentarAlertas.
+    } finally {
+      alerta.sincronizando = false;
+    }
+  }
+
+  void _reintentarAlertas() {
+    for (final alerta in _alertas.where((a) => a.pendienteDeEnvio)) {
+      _sincronizarAlerta(alerta);
     }
   }
 
@@ -366,7 +468,7 @@ class _RecorridoPageState extends State<RecorridoPage> {
           distanceFilter: 3,
           intervalDuration: const Duration(seconds: 2),
           foregroundNotificationConfig: const ForegroundNotificationConfig(
-            notificationTitle: 'Syklist está registrando tu recorrido',
+            notificationTitle: 'Syklist · Grabando recorrido',
             notificationText: 'Tocá para volver a la aplicación',
             enableWakeLock: true,
             setOngoing: true,
@@ -407,6 +509,19 @@ class _RecorridoPageState extends State<RecorridoPage> {
           ),
         ),
       ],
+    );
+  }
+
+  /// Resultado de la última vez que la app estuvo en segundo plano (sirve para probar).
+  Widget _avisoDiagnostico() {
+    final errorAviso = NotificacionesService.instance.ultimoError;
+    final texto = errorAviso == null
+        ? _diagnosticoSegundoPlano!
+        : '$_diagnosticoSegundoPlano · Aviso en la barra: error ($errorAviso)';
+    return Text(
+      texto,
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 11, color: AppColors.textOnDark.withOpacity(0.7)),
     );
   }
 
@@ -463,10 +578,21 @@ class _RecorridoPageState extends State<RecorridoPage> {
         title: const Text('Recorrido', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           if (_enCurso)
-            IconButton(
+            PopupMenuButton<String>(
               icon: const Icon(Icons.warning_amber_rounded),
               tooltip: 'Simular caída (demo)',
-              onPressed: _dispararAlerta,
+              onSelected: (opcion) {
+                if (opcion == 'ahora') {
+                  _dispararAlerta();
+                } else {
+                  // Da tiempo a bloquear la pantalla para probar el aviso en segundo plano.
+                  Timer(const Duration(seconds: 10), _dispararAlerta);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem<String>(value: 'ahora', child: Text('Simular caída ahora')),
+                PopupMenuItem<String>(value: 'en10', child: Text('Simular caída en 10 s (bloqueá la pantalla)')),
+              ],
             ),
         ],
       ),
@@ -555,6 +681,10 @@ class _RecorridoPageState extends State<RecorridoPage> {
               _indicadorSensor(),
               const SizedBox(height: 6),
               _avisoSegundoPlano(),
+              if (_diagnosticoSegundoPlano != null) ...[
+                const SizedBox(height: 6),
+                _avisoDiagnostico(),
+              ],
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),

@@ -1,8 +1,11 @@
 // lib/alerta_caida_page.dart
 // Pantalla de confirmación que aparece cuando se detecta una posible caída (RF09).
-// Cuenta regresiva: si la persona no responde, la alerta se da por confirmada.
+//
+// La cuenta regresiva se calcula contra una HORA LÍMITE (no contando ticks): así, si la
+// pantalla recién se dibuja cuando la persona abre la app, muestra el tiempo que REALMENTE
+// queda. La confirmación automática "sin respuesta" la hace la pantalla del recorrido, que sí
+// sigue funcionando con la pantalla bloqueada (ver _dispararAlerta en recorrido_page.dart).
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,10 +13,15 @@ import 'ciclista_page.dart' show AppColors;
 
 enum ResultadoAlerta { estoyBien, necesitaAyuda, sinRespuesta }
 
-class AlertaCaidaPage extends StatefulWidget {
-  final int segundosDeEspera;
+/// Segundos que tiene la persona para responder. Son 30 porque con el celular
+/// bloqueado hace falta tiempo para desbloquearlo y abrir la app.
+const int segundosEsperaAlerta = 30;
 
-  const AlertaCaidaPage({super.key, this.segundosDeEspera = 15});
+class AlertaCaidaPage extends StatefulWidget {
+  /// Momento en que se vence el tiempo para responder.
+  final DateTime limite;
+
+  const AlertaCaidaPage({super.key, required this.limite});
 
   @override
   State<AlertaCaidaPage> createState() => _AlertaCaidaPageState();
@@ -24,14 +32,24 @@ class _AlertaCaidaPageState extends State<AlertaCaidaPage> {
   Timer? _timer;
   bool _cerrada = false;
 
+  int _calcularRestantes() {
+    final ms = widget.limite.difference(DateTime.now()).inMilliseconds;
+    return ms <= 0 ? 0 : (ms / 1000).ceil();
+  }
+
   @override
   void initState() {
     super.initState();
-    _restantes = widget.segundosDeEspera;
+    _restantes = _calcularRestantes();
+    if (_restantes <= 0) {
+      // Se abrió cuando ya se había vencido el tiempo.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _cerrar(ResultadoAlerta.sinRespuesta));
+      return;
+    }
     _avisar();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() => _restantes--);
+      setState(() => _restantes = _calcularRestantes());
       if (_restantes <= 0) {
         _cerrar(ResultadoAlerta.sinRespuesta);
       } else {
@@ -61,7 +79,7 @@ class _AlertaCaidaPageState extends State<AlertaCaidaPage> {
 
   @override
   Widget build(BuildContext context) {
-    final progreso = (_restantes.clamp(0, widget.segundosDeEspera) / widget.segundosDeEspera).toDouble();
+    final progreso = (_restantes.clamp(0, segundosEsperaAlerta) / segundosEsperaAlerta).toDouble();
 
     return Scaffold(
       backgroundColor: AppColors.error,

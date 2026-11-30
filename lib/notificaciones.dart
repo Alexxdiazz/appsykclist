@@ -1,3 +1,15 @@
+// lib/notificaciones.dart
+// Notificaciones del sistema (solo Android):
+//   1) Permiso para notificar. En Android 13+ SIN este permiso el aviso fijo de "grabando
+//      recorrido" no aparece en la barra, aunque la app siga registrando.
+//   2) Alerta urgente de caída: aparece aunque la pantalla esté bloqueada, con sonido y
+//      vibración, y se queda hasta que la persona responde.
+//
+// Está escrito para flutter_local_notifications 19.x:
+//   flutter pub add flutter_local_notifications:^19.5.0
+// (desde la 20 los métodos pasaron a usar parámetros con nombre).
+//
+// En el navegador y en iOS no hace nada: la app usa solo la pantalla de alerta.
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -12,6 +24,9 @@ class NotificacionesService {
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _inicializado = false;
+
+  /// Último error al mostrar una notificación (null si todo salió bien). Sirve para diagnosticar.
+  String? ultimoError;
 
   bool get _soportado => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -58,6 +73,7 @@ class NotificacionesService {
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 700, 300, 700, 300, 700, 300, 700]),
         audioAttributesUsage: AudioAttributesUsage.alarm,
+        additionalFlags: Int32List.fromList(<int>[4]), // 4 = FLAG_INSISTENT: el sonido se repite hasta que se cancela
         visibility: NotificationVisibility.public,
         ticker: '¿Te caíste?',
       );
@@ -67,8 +83,10 @@ class NotificacionesService {
         'Detectamos un golpe fuerte. Abrí Syklist y respondé en $segundos segundos.',
         NotificationDetails(android: detalles),
       );
-    } catch (_) {
+      ultimoError = null;
+    } catch (e) {
       // Si la notificación falla, igual queda la pantalla de alerta dentro de la app.
+      ultimoError = '$e';
     }
   }
 
