@@ -7,6 +7,7 @@ import 'estadisticas_page.dart';
 import 'historial_page.dart';
 import 'models.dart';
 import 'paywall_page.dart';
+import 'perfil_page.dart';
 import 'recorrido_card.dart';
 import 'recorrido_page.dart';
 
@@ -31,9 +32,6 @@ class _HomePageState extends State<HomePage> {
     _cargar();
   }
 
-  // --------------------------------------------------------------------------
-  // Datos
-  // --------------------------------------------------------------------------
   Future<void> _cargar() async {
     try {
       final r = await Future.wait<dynamic>([
@@ -81,9 +79,7 @@ class _HomePageState extends State<HomePage> {
     _cargar();
   }
 
-  // --------------------------------------------------------------------------
-  // Navegación
-  // --------------------------------------------------------------------------
+
   Future<void> _iniciarRecorrido() async {
     final guardado = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const RecorridoPage()),
@@ -103,7 +99,6 @@ class _HomePageState extends State<HomePage> {
     Navigator.of(context).pushNamed('/wearable');
   }
 
-  /// Abre la pantalla de suscripción. Al volver, recarga: el plan pudo cambiar.
   Future<void> _abrirPaywall() async {
     final cambio = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const PaywallPage()),
@@ -116,6 +111,11 @@ class _HomePageState extends State<HomePage> {
     if (mounted) _cargar(); // por si se pasó a Premium desde ahí
   }
 
+  Future<void> _abrirPerfil() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerfilPage()));
+    if (mounted) _cargar(); 
+  }
+
   void _alTocarNav(int indice) {
     if (indice == 1) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CiclistaPage()));
@@ -123,6 +123,8 @@ class _HomePageState extends State<HomePage> {
       _abrirEstadisticas();
     } else if (indice == 3) {
       _verHistorial();
+    } else if (indice == 4) {
+      _abrirPerfil();
     } else if (indice != 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Próximamente')),
@@ -235,11 +237,13 @@ class _HomePageState extends State<HomePage> {
 
     return PopupMenuButton<String>(
       onSelected: (valor) {
+        if (valor == 'perfil') _abrirPerfil();
         if (valor == 'premium') _abrirPaywall();
         if (valor == 'alertas') _verAlertas();
         if (valor == 'salir') _cerrarSesion();
       },
       itemBuilder: (_) => const [
+        PopupMenuItem<String>(value: 'perfil', child: Text('Mi perfil')),
         PopupMenuItem<String>(value: 'premium', child: Text('Mi plan')),
         PopupMenuItem<String>(value: 'alertas', child: Text('Mis alertas')),
         PopupMenuItem<String>(value: 'salir', child: Text('Cerrar sesión')),
