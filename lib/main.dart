@@ -17,7 +17,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'App Ciclistas',
+      title: 'Syklist',
       theme: ThemeData(
         useMaterial3: true,
         primaryColor: const Color(0xFF2C3E7A),
