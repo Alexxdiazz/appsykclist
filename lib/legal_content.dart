@@ -6,8 +6,7 @@
 const String versionTerminos = '1.1';
 const String fechaTerminos = 'noviembre de 2026';
 
-// ↓↓↓ COMPLETAR con los datos reales del proyecto antes de entregar ↓↓↓
-const String contactoLegal = 'tu-correo@ejemplo.com';
+const String contactoLegal = 'alexis@gmail.com';
 const String responsableLegal = 'el equipo del proyecto Syklist';
 
 class SeccionLegal {
