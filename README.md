@@ -13,9 +13,8 @@ Planificación de rutas: calcula la ruta hacia un destino y muestra tu ubicació
 Funcionamiento en segundo plano (Android): el registro continúa con la app minimizada o la pantalla bloqueada, con una notificación fija de "Grabando recorrido".
 Historial de recorridos y resumen semanal (kilómetros, tiempo y cantidad de recorridos).
 
-<img width="720" height="1600" alt="menu" src="https://github.com/user-attachments/assets/7fa48194-2acd-4a64-86b6-4e01224834d2" />
+<img width="720" height="1600" alt="menu" src="https://github.com/user-attachments/assets/7fa48194-2acd-4a64-86b6-4e01224834d2" />    <img width="720" height="1600" alt="recorrido" src="https://github.com/user-attachments/assets/773743ef-37bb-4069-9dec-c2f5fafa7bf2" />
 
-<img width="720" height="1600" alt="recorrido" src="https://github.com/user-attachments/assets/773743ef-37bb-4069-9dec-c2f5fafa7bf2" />
 
 
 
