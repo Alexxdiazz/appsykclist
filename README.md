@@ -36,14 +36,12 @@ Botón de simulación de caída para demostracion.
 <img width="745" height="1600" alt="0901e068-62e7-4a47-be78-61c5d3372c83" src="https://github.com/user-attachments/assets/8973dd02-72f9-4c4a-ab8d-cca5764a902c" />
 
 
-
-Plan Gratis vs. Premium
-	Gratis	Premium
-Registro de recorridos con GPS	✅	✅
-Mapa y ruta en vivo	✅	✅
-Historial de recorridos	Últimos 5	Sin límite de 5
-Estadísticas avanzadas	🔒	✅
-Publicidad	Con anuncios	Sin anuncios
+💎 Plan Gratis vs. Premium
+Registro de recorridos con GPS
+Mapa y ruta en vivo
+Historial de recorridos --(Ultimos 5)-----(Ilimitado)
+Estadísticas avanzadas ------(No)---------(si)
+Publicidad ----- (Con anuncios) ----- (Sin anuncios)
 
 Las estadísticas avanzadas incluyen distancia y tiempo totales, velocidad media, promedio por recorrido, recorrido más largo y un gráfico de kilómetros por semana. Los límites se aplican en el servidor, no solo en la pantalla. El pago es simulado (no se realiza ningún cobro).
 
