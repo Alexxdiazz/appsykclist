@@ -13,7 +13,9 @@ Planificación de rutas: calcula la ruta hacia un destino y muestra tu ubicació
 Funcionamiento en segundo plano (Android): el registro continúa con la app minimizada o la pantalla bloqueada, con una notificación fija de "Grabando recorrido".
 Historial de recorridos y resumen semanal (kilómetros, tiempo y cantidad de recorridos).
 
-<img width="952" height="911" alt="image" src="https://github.com/user-attachments/assets/81bb4028-d207-41f3-a8e1-e9f9e0c77afe" />       ![Uploading image.png…]()
+<img width="720" height="1600" alt="menu" src="https://github.com/user-attachments/assets/7fa48194-2acd-4a64-86b6-4e01224834d2" />
+
+<img width="720" height="1600" alt="recorrido" src="https://github.com/user-attachments/assets/773743ef-37bb-4069-9dec-c2f5fafa7bf2" />
 
  
 Seguridad: detección de caídas
@@ -24,6 +26,9 @@ Si nadie responde, la alerta se confirma automáticamente y queda registrada con
 Historial de alertas con su estado: pendiente, confirmada o falsa_alarma.
 Las alertas se guardan aunque no haya conexión: quedan en cola y se reenvían cuando vuelve la red.
 Botón de simulación de caída para demostracion.
+
+<img width="720" height="1600" alt="Alerta" src="https://github.com/user-attachments/assets/3bea608b-2851-4eac-b2a0-c59680736827" />
+
 
 Plan Gratis vs. Premium
 	Gratis	Premium
