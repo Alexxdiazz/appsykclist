@@ -13,7 +13,9 @@ Planificación de rutas: calcula la ruta hacia un destino y muestra tu ubicació
 Funcionamiento en segundo plano (Android): el registro continúa con la app minimizada o la pantalla bloqueada, con una notificación fija de "Grabando recorrido".
 Historial de recorridos y resumen semanal (kilómetros, tiempo y cantidad de recorridos).
 
-<img width="720" height="1600" alt="menu" src="https://github.com/user-attachments/assets/7fa48194-2acd-4a64-86b6-4e01224834d2" />    <img width="720" height="1600" alt="recorrido" src="https://github.com/user-attachments/assets/773743ef-37bb-4069-9dec-c2f5fafa7bf2" />
+<img width="746" height="1600" alt="6fe8db58-523b-4b7d-b458-326e3b4785f0" src="https://github.com/user-attachments/assets/f771c1df-5170-4a75-b73a-789e82309b17" />   <img width="745" height="1600" alt="e246dcc0-eb61-4390-9422-8132f5f688d9" src="https://github.com/user-attachments/assets/401f7b18-f7a1-4577-97ac-6b5021b12ebf" />
+
+
 
 
 
@@ -31,7 +33,8 @@ Historial de alertas con su estado: pendiente, confirmada o falsa_alarma.
 Las alertas se guardan aunque no haya conexión: quedan en cola y se reenvían cuando vuelve la red.
 Botón de simulación de caída para demostracion.
 
-<img width="720" height="1600" alt="Alerta" src="https://github.com/user-attachments/assets/3bea608b-2851-4eac-b2a0-c59680736827" />
+<img width="745" height="1600" alt="0901e068-62e7-4a47-be78-61c5d3372c83" src="https://github.com/user-attachments/assets/8973dd02-72f9-4c4a-ab8d-cca5764a902c" />
+
 
 
 Plan Gratis vs. Premium
