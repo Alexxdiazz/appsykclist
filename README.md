@@ -56,24 +56,15 @@ App Flutter(Android · Web)------ HTTPS + token --------API en Vercel(Node.js)--
 OpenStreetMap--------Tiles
 OSRM-----------------Rutas
 
-Modelo de datos
-Tabla	Campos principales
-perfiles	id, nombre, plan, creado_en, token_FCM
-recorridos	id, usuario_id, titulo, estado, iniciado_en, finalizado_en, distancia_m, duracion_s
-puntos_ruta	id, recorrido_id, lat, lng, registrado_en
-alertas_caida	id, usuario_id, recorrido_id, lat, lng, estado, detectada_en
-Endpoints de la API
-Método	Ruta	Descripción
-POST	/api/auth/register · /api/auth/login	Crear cuenta e iniciar sesión
-GET	/api/perfil	Datos y plan del usuario
-GET	/api/resumen	Resumen semanal
-GET · POST	/api/recorridos	Listar / iniciar un recorrido
-PATCH	/api/recorridos/{id}	Finalizar un recorrido
-POST	/api/puntos	Guardar los puntos de GPS
-GET · POST · PATCH	/api/alertas	Listar, crear y actualizar alertas de caída
-GET	/api/estadisticas	Estadísticas avanzadas (solo Premium)
-POST	/api/suscripcion	Activar o cancelar el plan Premium (simulado)
-GET	/api/health	Comprobación del despliegue
+### Modelo de datos
+
+| Tabla | Campos principales |
+| :--- | :--- |
+| `perfiles` | id, nombre, plan, creado_en, token_FCM |
+| `recorridos` | id, usuario_id, titulo, estado, iniciado_en, finalizado_en, distancia_m, duracion_s |
+| `puntos_ruta` | id, recorrido_id, lat, lng, registrado_en |
+| `alertas_caida` | id, usuario_id, recorrido_id, lat, lng, estado, detectada_en |
+
 
 Instalación y ejecución
 Requisitos
