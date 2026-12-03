@@ -17,8 +17,13 @@ Historial de recorridos y resumen semanal (kilómetros, tiempo y cantidad de rec
 
 <img width="720" height="1600" alt="recorrido" src="https://github.com/user-attachments/assets/773743ef-37bb-4069-9dec-c2f5fafa7bf2" />
 
+
+
+
+
  
-Seguridad: detección de caídas
+--Seguridad: detección de caídas-
+
 Lectura del acelerómetro durante el recorrido para detectar un golpe fuerte seguido de quietud.
 Pantalla de confirmación "¿Te caíste?" con cuenta regresiva de 30 segundos: Estoy bien / Necesito ayuda.
 Notificación urgente con sonido y vibración, visible con la pantalla bloqueada (Android).
